@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <canvas id="gl"></canvas>
@@ -20,7 +20,7 @@
   <section id="splash-screen" class="splash-screen">
     <div class="splash-content">
       <button class="quality-toggle" type="button" aria-label="Kualitas grafis">Ultra HD</button>
-      <button class="theme-toggle" type="button" aria-label="Ganti tema">Siang</button>
+      <button class="theme-toggle" type="button" aria-label="Ganti tema">Sore</button>
       <p class="splash-sub">SUGBK • SENAYAN, JAKARTA</p>
       <h1 class="splash-title">Gelora Bung Karno</h1>
       <p class="splash-desc">Architectural 3D Seatmap &amp; POV Ticketing</p>
@@ -43,7 +43,7 @@
       </div>
       <div class="top-actions">
         <button class="quality-toggle" type="button" aria-label="Kualitas grafis">Ultra HD</button>
-        <button class="theme-toggle" type="button" aria-label="Ganti tema">Siang</button>
+        <button class="theme-toggle" type="button" aria-label="Ganti tema">Sore</button>
         <div class="user-badge">
           <span class="pulse-dot"></span>
           <span>Live Seatmap</span>
@@ -57,15 +57,16 @@
           <h3 id="panel-title">Pilih Tribun</h3>
           <p id="panel-sub" class="muted">Klik blok di stadion atau pilih dari daftar.</p>
         </div>
-        <span id="panel-step" class="step-pill">Step 1 dari 3</span>
+        <span class="head-right"><span id="panel-step" class="step-pill">Step 1 dari 3</span><button id="panel-hide" class="panel-hide" type="button" aria-label="Sembunyikan panel" title="Sembunyikan panel">⟨</button></span>
       </div>
       <div id="panel-body" class="panel-body"></div>
     </aside>
 
+    <button id="panel-open" class="panel-open hidden" type="button"><i></i>Pilih Tribun</button>
     <main id="stage" class="stage">
       <div class="stage-hud">
         <div id="crumbs" class="crumbs"></div>
-        <button id="reset-btn" class="chip-btn hidden" type="button">Reset Kamera</button>
+        <span class="hud-actions"><button id="cine-btn" class="chip-btn cine-btn" type="button">🦇 Cinematic Batman</button><button id="reset-btn" class="chip-btn hidden" type="button">Reset Kamera</button></span>
       </div>
       <div id="sec-badge" class="sec-badge">
         <b>GBK</b>
@@ -84,6 +85,11 @@
   </div>
 
   <div id="tooltip" class="tooltip hidden"></div>
+
+  <div id="cine-ui" class="cine-ui" aria-live="polite">
+    <div class="cine-bar top"><button id="cine-stop" class="cine-stop" type="button">Selesai ✕</button></div>
+    <div class="cine-bar bottom"><p id="cine-cap" class="cine-cap"></p></div>
+  </div>
 
   <section id="pov-ui" class="pov-ui hidden">
     <div class="view-header">
@@ -130,6 +136,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="script.js?v=14"></script>
+  <script>requestAnimationFrame(function(){setTimeout(function(){var s=document.createElement("script");s.src="script.js?v=29";document.body.appendChild(s);},30);});</script>
 </body>
 </html>
