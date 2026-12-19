@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SUGBK Tickets — Pengalaman Stadion 3D Premium</title>
+  <meta name="description" content="Jelajahi Stadion Utama Gelora Bung Karno dalam pengalaman 3D interaktif, pilih tribun dan kursi, lalu simulasikan sudut pandang dari tempat duduk.">
+  <meta name="author" content="Janis T.P">
+  <meta name="theme-color" content="#070b12">
+  <meta name="color-scheme" content="dark light">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=14" />
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div class="vignette"></div>
+
+  <section id="splash-screen" class="splash-screen">
+    <div class="splash-content">
+      <button class="quality-toggle" type="button" aria-label="Kualitas grafis">Ultra HD</button>
+      <button class="theme-toggle" type="button" aria-label="Ganti tema">Siang</button>
+      <p class="splash-sub">SUGBK • SENAYAN, JAKARTA</p>
+      <h1 class="splash-title">Gelora Bung Karno</h1>
+      <p class="splash-desc">Architectural 3D Seatmap &amp; POV Ticketing</p>
+      <p class="splash-credit">Created by <b>Janis T.P</b></p>
+      <button id="enter-btn" class="btn-primary" type="button" disabled>Memuat Stadion...</button>
+      <div class="splash-loader"><i></i></div>
+    </div>
+  </section>
+
+  <div id="dashboard" class="dashboard hidden">
+    <header class="topbar glass">
+      <div class="brand-mark">
+        <i class="brand-dot"></i>
+        <span><b>SUGBK</b><small>TICKETS</small></span>
+      </div>
+      <div class="match-info">
+        <span class="badge-live">NEXT MATCH</span>
+        <h2>INDONESIA <em>vs</em> JAPAN</h2>
+        <p>28 Des 2026 • 19:00 WIB • GBK Arena</p>
+      </div>
+      <div class="top-actions">
+        <button class="quality-toggle" type="button" aria-label="Kualitas grafis">Ultra HD</button>
+        <button class="theme-toggle" type="button" aria-label="Ganti tema">Siang</button>
+        <div class="user-badge">
+          <span class="pulse-dot"></span>
+          <span>Live Seatmap</span>
+        </div>
+      </div>
+    </header>
+
+    <aside class="side-panel glass">
+      <div class="section-head">
+        <div>
+          <h3 id="panel-title">Pilih Tribun</h3>
+          <p id="panel-sub" class="muted">Klik blok di stadion atau pilih dari daftar.</p>
+        </div>
+        <span id="panel-step" class="step-pill">Step 1 dari 3</span>
+      </div>
+      <div id="panel-body" class="panel-body"></div>
+    </aside>
+
+    <main id="stage" class="stage">
+      <div class="stage-hud">
+        <div id="crumbs" class="crumbs"></div>
+        <button id="reset-btn" class="chip-btn hidden" type="button">Reset Kamera</button>
+      </div>
+      <div id="sec-badge" class="sec-badge">
+        <b>GBK</b>
+        <span><i>Stadion Utama</i><small>Pilih tribun untuk mulai</small></span>
+      </div>
+      <div class="stage-hint">Seret untuk memutar • Klik blok/kursi • Scroll untuk jarak</div>
+      <div class="bottom-step-bar">
+        <div class="progress-steps">
+          <span id="step-stand" class="current">Stand</span>
+          <span id="step-block">Block</span>
+          <span id="step-seat">Seat</span>
+          <span id="step-buy">Buy</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="tooltip" class="tooltip hidden"></div>
+
+  <section id="pov-ui" class="pov-ui hidden">
+    <div class="view-header">
+      <button id="close-view-btn" class="icon-btn" type="button" aria-label="Kembali">✕</button>
+      <div id="modal-seat-label" class="seat-pill">Block 101, Row 1, Seat 1</div>
+    </div>
+    <div id="pov-chips" class="pov-chips"></div>
+    <div id="pov-hint" class="pov-hint">Seret untuk menengok ke sekitar • Scroll untuk zoom</div>
+    <div class="pov-bottom">
+      <div id="pov-caption" class="pov-caption">Simulasi pandangan langsung dari bangku terpilih</div>
+      <div class="view-actions">
+        <button id="another-seat-btn" class="btn-secondary" type="button">Pilih Bangku Lain</button>
+        <button id="buy-now-btn" class="btn-primary btn-gold" type="button">Beli • Rp 0</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="order-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass order-card">
+      <div id="order-body">
+        <div class="order-head">
+          <h3>Konfirmasi Tiket</h3>
+          <button id="close-order-btn" class="icon-btn" type="button" aria-label="Tutup">✕</button>
+        </div>
+        <div class="order-summary">
+          <p><span>Pertandingan</span><strong>Indonesia vs Japan</strong></p>
+          <p><span>Kursi</span><strong id="order-seat-info">-</strong></p>
+          <p class="total"><span>Total Bayar</span><strong id="order-price-info">Rp 0</strong></p>
+        </div>
+        <form id="order-form">
+          <p class="pay-note">Pembayaran diproses langsung di <b>situs resmi GBK</b> (gbk.id). Detail kursi kamu otomatis tersalin ke clipboard, tinggal tempel di sana.</p>
+          <button class="btn-primary btn-gold full-width" type="submit">Bayar di Situs Resmi GBK ↗</button>
+        </form>
+      </div>
+      <div id="order-success" class="order-success hidden">
+        <div class="check-icon">✓</div>
+        <h4>Tiket Terbit</h4>
+        <p class="muted" style="margin-bottom:14px;">E-ticket siap digunakan saat hari pertandingan.</p>
+        <div id="ticket-card" class="ticket"></div>
+        <p id="ticket-code" class="ticket-code"></p>
+        <button id="done-order-btn" class="btn-primary full-width" type="button">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="script.js?v=14"></script>
+</body>
+</html>
