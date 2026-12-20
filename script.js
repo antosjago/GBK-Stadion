@@ -7,6 +7,13 @@ if (typeof THREE === 'undefined') {
 }
 
 const $ = (id) => document.getElementById(id);
+const dashEl = $('dashboard');
+// Grading sinematik (saturasi 0.88, kontras 1.06) dipindah dari CSS filter ke shader:
+// hasil visual sama, tapi tidak ada lagi pass filter layar penuh per frame.
+THREE.ShaderChunk.encodings_fragment += `
+{ float _l = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 _c = mix(vec3(_l), gl_FragColor.rgb, 0.88);
+  gl_FragColor.rgb = clamp((_c - 0.5) * 1.06 + 0.5, 0.0, 1.0); }`;
 const PI = Math.PI;
 const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
 const rupiahShort = (n) => 'Rp ' + Math.round(n / 1000) + 'K';
@@ -152,7 +159,9 @@ let selectedSeat = null;
 
 const canvas = $('gl');
 const isSmall = Math.min(innerWidth, innerHeight) < 700 || matchMedia('(pointer:coarse)').matches;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !(isSmall && (window.devicePixelRatio || 1) >= 2), alpha: true, stencil: false, powerPreference: 'high-performance' });
+const _dpr0 = window.devicePixelRatio || 1;
+// MSAA hanya berguna kalau layar low-dpi; di layar dpr tinggi supersampling sudah cukup (hemat bandwidth besar)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: _dpr0 < 1.5, alpha: true, stencil: false, powerPreference: 'high-performance' });
 const HQ = !isSmall;
 const SHADOWS = true; // bayangan aktif di semua perangkat (peta bayangan lebih kecil di ponsel)
 renderer.shadowMap.enabled = SHADOWS;
@@ -164,13 +173,15 @@ renderer.setClearColor(0x000000, 0);
 renderer.localClippingEnabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
-const MAX_ANISO = Math.min(isSmall ? 8 : 16, renderer.capabilities.getMaxAnisotropy());
+const MAX_ANISO = Math.min(isSmall ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
 const Q = { mode: 'ultra', locked: false, scale: 1 };
 const MIN_SCALE = isSmall ? 0.6 : 0.75;
 let baseExposure = 1;
 function basePR() {
   const dpr = window.devicePixelRatio || 1;
-  return Q.mode === 'ultra' ? clamp(Math.max(dpr, 1.75), 1, isSmall ? 2 : 2.5) : Math.min(Math.max(dpr, 1.25), 1.75); // supersampling: tajam walau layar dpr 1
+  // Ultra: tetap supersampling (tajam walau dpr 1) tapi dibatasi supaya jumlah piksel tidak meledak
+  if (Q.mode === 'ultra') return isSmall ? clamp(dpr, 1.25, 1.75) : clamp(Math.max(dpr, 1.25), 1, 2);
+  return isSmall ? clamp(dpr, 1, 1.25) : clamp(dpr, 1, 1.5);
 }
 function applyRes() { renderer.setPixelRatio(clamp(basePR() * Q.scale, 0.7, 3)); }
 function applyQuality() {
@@ -178,7 +189,7 @@ function applyQuality() {
   document.querySelectorAll('.quality-toggle').forEach((btn) => { btn.textContent = Q.mode === 'ultra' ? 'Ultra HD' : 'HD'; });
 }
 // resolusi dinamis: hanya turun tipis kalau FPS benar-benar drop; tidak aktif saat pemuatan awal
-let _gf = performance.now(), _ga = 0, _gn = 0, _gcool = 0;
+let _gf = performance.now(), _ga = 0, _gn = 0, _gcool = 0, _lite = false;
 function perfGovernor() {
   const n = performance.now(), dt = n - _gf; _gf = n;
   if (n < 2500 || dt > 250 || document.hidden) { _ga = _gn = 0; return; }
@@ -186,8 +197,11 @@ function perfGovernor() {
   if (_gn < 30) return;
   const avg = _ga / _gn; _ga = _gn = 0;
   if (n < _gcool) return;
-  if (avg > 22 && Q.scale > MIN_SCALE) { Q.scale = Math.max(MIN_SCALE, Q.scale - 0.1); applyRes(); _gcool = n + 1200; }
-  else if (avg < 18 && Q.scale < 1) { Q.scale = Math.min(1, Q.scale + 0.05); applyRes(); _gcool = n + 4000; }
+  if (avg > 20 && Q.scale > MIN_SCALE) { Q.scale = Math.max(MIN_SCALE, Q.scale - 0.1); applyRes(); _gcool = n + 900; }
+  else if (avg < 17.5 && Q.scale < 1) { Q.scale = Math.min(1, Q.scale + 0.05); applyRes(); _gcool = n + 4000; }
+  const lite = Q.scale <= MIN_SCALE + 0.01 && avg > 20;   // sudah di resolusi minimum tapi tetap berat -> blur kaca UI dimatikan
+  if (lite && !_lite) { _lite = true; document.body.classList.add('lite-ui'); }
+  else if (_lite && Q.scale > MIN_SCALE + 0.2) { _lite = false; document.body.classList.remove('lite-ui'); }
 }
 
 const _deferQ = []; function defer(fn) { _deferQ.push(fn); }
@@ -206,7 +220,7 @@ scene.add(fill);
 const SUN_N = new THREE.Vector3(-170, 250, -205), SUN_D = new THREE.Vector3(-330, 130, 170);
 if (SHADOWS) {
   sun.castShadow = true;
-  { const ms = Math.min(HQ ? 4096 : 2048, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(ms, ms); }
+  { const ms = Math.min(HQ ? 3072 : 2048, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(ms, ms); }
   const sc = sun.shadow.camera;
   sc.left = -195; sc.right = 195; sc.top = 195; sc.bottom = -195; sc.near = 20; sc.far = 850;
   sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.3; sun.shadow.radius = 2.2;
@@ -2606,7 +2620,7 @@ const seatBackGeo = (function () {
   g.translate(0, 0, -0.022);
   return bendGeo(g, (x, y, z) => [x * (1 - 0.1 * ((y + 0.34) / 0.68)), y, z + x * x * 0.85]);
 })();
-const EXL = { bevelEnabled: false, curveSegments: 3 };
+const EXL = { bevelEnabled: false, curveSegments: 2 };
 const seatBaseLow = (function () {
   const g = new THREE.ExtrudeGeometry(roundedShape(0.7, 0.62, 0.13), Object.assign({ depth: 0.04 }, EXL));
   g.translate(0, 0, -0.02).rotateX(-PI / 2).translate(0, 0, 0.33);
@@ -3125,12 +3139,12 @@ function setFov(f, k) { const nf = lerp(camera.fov, f, k); if (Math.abs(nf - cam
 // FOV orbit menyesuaikan rasio layar: di HP portrait stadion tetap muat penuh
 function orbitFov() { const asp = innerWidth / innerHeight; return clamp((2 * Math.atan(Math.tan((20 * PI) / 180) / asp) * 180) / PI, 40, 74); }
 // di HP (layout portrait) pusat stadion digeser ke atas supaya tidak tertutup panel bawah
-let viewOffKey = '', vOx = 0, vOy = 0, panelCollapsed = false;
+let viewOffKey = '', vOx = 0, vOy = 0, panelCollapsed = false, _prT = 0, _prW = -1;
 function syncViewOffset() {
-  const dash = !$('dashboard').classList.contains('hidden') && state !== 'pov';
+  const dash = !dashEl.classList.contains('hidden') && state !== 'pov';
   let tx = 0, ty = 0;
   if (dash) {
-    if (innerWidth > 960) { if (!panelCollapsed) { const pr = document.querySelector('.side-panel').getBoundingClientRect(); tx = -(pr.right + 14) / 2; } }
+    if (innerWidth > 960) { if (!panelCollapsed) { const nw = performance.now(); if (nw - _prT > 200 || _prW < 0) { _prT = nw; _prW = document.querySelector('.side-panel').getBoundingClientRect().right; } tx = -(_prW + 14) / 2; } }
     else if (innerWidth <= 960 && innerHeight >= 520) ty = innerHeight * (panelCollapsed ? 0.03 : 0.12);
   }
   const force = viewOffKey === ''; viewOffKey = '-';
@@ -3163,7 +3177,7 @@ function updateCamera() {
     updateShellClipping();
     return;
   }
-  const splashOn = $('dashboard').classList.contains('hidden');
+  const splashOn = dashEl.classList.contains('hidden');
   heliBlend = clamp(heliBlend + (splashOn ? FDT / 1.2 : -FDT / 2.0), 0, 1);
   const he = heliBlend * heliBlend * (3 - 2 * heliBlend);
   const hFov = introPose(clock.getElapsedTime(), _hp, _hl);
@@ -3500,10 +3514,15 @@ enterBtn.addEventListener('click', () => {
 })();
 
 const clock = new THREE.Clock();
-let _lastNow = performance.now(), _frame = 0, _shWas = false;
-function animate() {
+let _lastNow = performance.now(), _frame = 0, _shWas = false, _lastDraw = 0;
+const FRAME_MS = 1000 / 60 - 1.2;
+function animate(ts) {
   requestAnimationFrame(animate);
-  const now = performance.now(); FDT = clamp((now - _lastNow) / 1000, 0.001, 0.05); _lastNow = now; _frame++;
+  const now = performance.now();
+  const gap = now - _lastDraw;
+  if (gap < FRAME_MS) return;                                  // lewati frame ekstra di layar refresh-rate tinggi
+  _lastDraw = gap > 100 ? now : now - (gap % (1000 / 60));
+  FDT = clamp((now - _lastNow) / 1000, 0.001, 0.05); _lastNow = now; _frame++;
   const t = clock.getElapsedTime();
   windTime.value = t;
   const themeMoving = Math.abs(theme.t - theme.target) > 0.002;
@@ -3515,7 +3534,7 @@ function animate() {
       c.person.position.y = Math.sin(t * c.speed + c.phase) * 0.04;
     }
   }
-  if ($('dashboard').classList.contains('hidden')) targetYaw += 0.108 * FDT;
+  if (dashEl.classList.contains('hidden')) targetYaw += 0.108 * FDT;
   if (hoverEvt && _frame % 3 === 0) { const he = hoverEvt; hoverEvt = null; doHover(he); }
   perfGovernor(); liveUpdate(t); updateOpenAnim();
   updateCamera();
@@ -3523,7 +3542,7 @@ function animate() {
   renderer.toneMappingExposure = baseExposure * (1 - 0.1 * clipOpen);
   const clipMoving = Math.abs(clipOpen - (state === 'block' || state === 'pov' ? 1 : 0)) > 0.003;
   const shMoving = themeMoving || clipMoving;
-  if (SHADOWS && ((shMoving && _frame % 3 === 0) || (_shWas && !shMoving) || (pointers.size === 0 && _frame % 600 === 0))) renderer.shadowMap.needsUpdate = true;
+  if (SHADOWS && ((shMoving && _frame % 3 === 0) || (_shWas && !shMoving) || (pointers.size === 0 && _frame % (isSmall ? 1800 : 900) === 0))) renderer.shadowMap.needsUpdate = true;
   _shWas = shMoving;
   renderer.render(scene, camera);
 }
